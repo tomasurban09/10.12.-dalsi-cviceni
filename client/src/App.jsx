@@ -1,154 +1,124 @@
-
-import {
-  LayoutDashboard,
-  CheckSquare,
-  CalendarDays,
-  NotebookPen,
-  Target,
-  Wallet,
-  Settings,
-  Search,
-  Bell,
-  Plus,
-  ArrowUpRight,
-  Clock,
-  CheckCircle2,
-  Flame,
-  Zap,
-  MoreHorizontal
-} from "lucide-react";
-
+import { useEffect, useState } from "react";
+import { LayoutDashboard, CheckSquare, CalendarDays, NotebookPen, Target, Wallet, Mail, Trash2, Pencil } from "lucide-react";
 import "./App.css";
 
-const tasks = [
-  { title: "Dokončit školní projekt", category: "Škola", time: "09:30", priority: "High" },
-  { title: "Trénink v posilovně", category: "Fitness", time: "16:00", priority: "Medium" },
-  { title: "Naplánovat další týden", category: "Osobní", time: "19:00", priority: "Low" }
-];
+const sections = {
+  tasks: { name: "Úkoly", icon: CheckSquare, add: "Přidat úkol", fields: [["title", "Úkol"], ["date", "Termín", "date"]], check: true },
+  events: { name: "Kalendář", icon: CalendarDays, add: "Přidat událost", fields: [["title", "Událost"], ["date", "Datum", "date"], ["time", "Čas", "time"]] },
+  notes: { name: "Poznámky", icon: NotebookPen, add: "Přidat poznámku", fields: [["title", "Nadpis"], ["text", "Text"]] },
+  goals: { name: "Cíle", icon: Target, add: "Přidat cíl", fields: [["title", "Cíl"], ["progress", "Splněno v %", "number"]] },
+  money: { name: "Finance", icon: Wallet, add: "Přidat položku", fields: [["title", "Položka"], ["amount", "Částka v Kč (výdaj s minusem)", "number"]] }
+};
 
-function App() {
+async function api(url, method = "GET", body) {
+  const res = await fetch("/api/" + url, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok || (res.status !== 204 && !data)) throw new Error(data?.message || "Server neodpovídá. Zkontroluj, že běží.");
+  return data;
+}
+
+export default function App() {
+  const [page, setPage] = useState("home");
+  const [all, setAll] = useState({});
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    const keys = Object.keys(sections);
+    const lists = await Promise.all(keys.map((k) => api(k)));
+    setAll(Object.fromEntries(keys.map((k, i) => [k, lists[i]])));
+  };
+  const run = async (action) => {
+    try { setError(""); await action?.(); await load(); return true; }
+    catch (e) { setError(e.message); return false; }
+  };
+  useEffect(() => { run(); }, []);
+
+  const nav = [["home", "Přehled", LayoutDashboard], ...Object.entries(sections).map(([k, s]) => [k, s.name, s.icon]), ["sub", "Odběr", Mail]];
+  const tasks = all.tasks || [];
+  const balance = (all.money || []).reduce((sum, m) => sum + Number(m.amount || 0), 0);
+
   return (
     <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-icon">N</div>
-          <span>NEXORA<span className="brand-dot">.</span></span>
-        </div>
-
-        <div className="side-label">WORKSPACE</div>
-
-        <nav>
-          <a className="nav-item active"><LayoutDashboard /> Overview</a>
-          <a className="nav-item"><CheckSquare /> My Tasks</a>
-          <a className="nav-item"><CalendarDays /> Calendar</a>
-          <a className="nav-item"><NotebookPen /> Notes</a>
-          <a className="nav-item"><Target /> Habits</a>
-          <a className="nav-item"><Wallet /> Finance</a>
-        </nav>
-
-        <div className="sidebar-bottom">
-          <a className="nav-item"><Settings /> Settings</a>
-          <div className="profile">
-            <div className="avatar">TU</div>
-            <div>
-              <strong>My Workspace</strong>
-              <small>Personal account</small>
-            </div>
-            <MoreHorizontal size={19} />
+      <nav>
+        <strong>Nexora</strong>
+        {nav.map(([key, name, Icon]) => (
+          <button key={key} className={page === key ? "active" : ""} onClick={() => { setPage(key); setError(""); }}>
+            <Icon size={18} />{name}
+          </button>
+        ))}
+      </nav>
+      <main>
+        <h1>{nav.find((n) => n[0] === page)[1]}</h1>
+        {error && <p className="error" role="alert">{error}</p>}
+        {page === "home" && (
+          <div className="stats">
+            <button onClick={() => setPage("tasks")}><b>{tasks.filter((t) => !t.done).length}</b>nesplněných úkolů</button>
+            <button onClick={() => setPage("events")}><b>{(all.events || []).length}</b>událostí</button>
+            <button onClick={() => setPage("notes")}><b>{(all.notes || []).length}</b>poznámek</button>
+            <button onClick={() => setPage("money")}><b>{balance.toLocaleString("cs-CZ")} Kč</b>zůstatek</button>
           </div>
-        </div>
-      </aside>
-
-      <main className="main">
-        <header className="topbar">
-          <div className="breadcrumb">Workspace / <span>Overview</span></div>
-          <div className="top-actions">
-            <button className="icon-btn"><Search /></button>
-            <button className="icon-btn"><Bell /></button>
-            <div className="avatar">TU</div>
-          </div>
-        </header>
-
-        <section className="welcome">
-          <div>
-            <div className="eyebrow"><span className="live-dot"></span> YOUR PERSONAL SPACE</div>
-            <h1>Make today <span>count.</span></h1>
-            <p>Everything you need. All in one place.</p>
-          </div>
-          <button className="primary-btn"><Plus size={18} /> New task</button>
-        </section>
-
-        <section className="stats">
-          <div className="stat-card">
-            <div className="stat-top"><span>Tasks completed</span><CheckCircle2 /></div>
-            <h2>12<span>/18</span></h2>
-            <div className="progress"><div style={{width:"67%"}}></div></div>
-            <small>67% of weekly tasks</small>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-top"><span>Active projects</span><Zap /></div>
-            <h2>04</h2>
-            <small className="positive">Projects in progress</small>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-top"><span>Daily streak</span><Flame /></div>
-            <h2>07 <span>days</span></h2>
-            <small className="positive">Keep the momentum!</small>
-          </div>
-
-          <div className="stat-card accent-card">
-            <div className="stat-top"><span>Focus score</span><ArrowUpRight /></div>
-            <h2>86<span>%</span></h2>
-            <small>You're doing great today.</small>
-          </div>
-        </section>
-
-        <section className="content-grid">
-          <div className="panel tasks-panel">
-            <div className="panel-heading">
-              <div><h3>Today's priorities</h3><p>Your schedule, your pace.</p></div>
-              <button className="text-btn">View all <ArrowUpRight size={15}/></button>
-            </div>
-
-            <div className="task-list">
-              {tasks.map((task, index) => (
-                <div className="task-row" key={index}>
-                  <button className="task-check"><CheckCircle2 /></button>
-                  <div className="task-info">
-                    <strong>{task.title}</strong>
-                    <small>{task.category}</small>
-                  </div>
-                  <span className="task-time"><Clock size={14}/>{task.time}</span>
-                  <span className={`priority ${task.priority.toLowerCase()}`}>{task.priority}</span>
-                </div>
-              ))}
-            </div>
-
-            <button className="add-task"><Plus size={17}/> Add another task</button>
-          </div>
-
-          <div className="panel focus-panel">
-            <div className="panel-heading">
-              <div><h3>Focus mode</h3><p>Time to get things done.</p></div>
-              <Zap size={19} className="purple-icon"/>
-            </div>
-            <div className="focus-circle">
-              <div className="focus-inner">
-                <span>25:00</span>
-                <small>MINUTES</small>
-              </div>
-            </div>
-            <button className="focus-btn">Start focusing</button>
-            <small className="focus-caption">One thing at a time.</small>
-          </div>
-        </section>
-
-        <footer>© 2026 NEXORA. Designed for your next level.</footer>
+        )}
+        {sections[page] && <Section key={page} type={page} config={sections[page]} items={all[page] || []} run={run} />}
+        {page === "sub" && <Subscribe />}
       </main>
     </div>
   );
 }
 
-export default App;
+function Section({ type, config, items, run }) {
+  const [form, setForm] = useState({});
+  const submit = async (e) => {
+    e.preventDefault();
+    const ok = await run(() => api(form.id ? `${type}/${form.id}` : type, form.id ? "PUT" : "POST", form));
+    if (ok) setForm({});
+  };
+  return (
+    <>
+      <form onSubmit={submit}>
+        {config.fields.map(([key, label, kind = "text"]) => (
+          <label key={key}>{label}
+            <input type={kind} step="any" required={key === "title" || key === "amount"} value={form[key] ?? ""}
+              onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+          </label>
+        ))}
+        <button className="primary">{form.id ? "Uložit změny" : config.add}</button>
+        {form.id && <button type="button" onClick={() => setForm({})}>Zrušit</button>}
+      </form>
+      {!items.length && <p className="empty">Zatím tu nic není. Přidej první záznam nahoře.</p>}
+      <ul>
+        {items.map((item) => (
+          <li key={item.id} className={item.done ? "done" : ""}>
+            {config.check && <input type="checkbox" aria-label="Splněno" checked={!!item.done}
+              onChange={() => run(() => api(`${type}/${item.id}`, "PUT", { ...item, done: !item.done }))} />}
+            <div>
+              <span>{item.title}</span>
+              <small>{config.fields.slice(1).map(([k]) => item[k]).filter(Boolean).join(", ")}</small>
+              {type === "goals" && <progress max="100" value={item.progress || 0} />}
+            </div>
+            <button aria-label="Upravit" onClick={() => setForm(item)}><Pencil size={16} /></button>
+            <button aria-label="Smazat" onClick={() => window.confirm("Opravdu smazat?") && run(() => api(`${type}/${item.id}`, "DELETE"))}><Trash2 size={16} /></button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Subscribe() {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const send = async (method) => {
+    try { setMessage((await api("subscribe", method, { email })).message); }
+    catch (e) { setMessage(e.message); }
+  };
+  return (
+    <>
+      <form onSubmit={(e) => { e.preventDefault(); send("POST"); }}>
+        <label>E-mail<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <button className="primary">Přihlásit k odběru</button>
+        <button type="button" onClick={() => send("DELETE")}>Odhlásit odběr</button>
+      </form>
+      <p role="status">{message}</p>
+    </>
+  );
+}
